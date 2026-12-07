@@ -211,7 +211,7 @@ def _shinylive_common_dep_htmldep(
 
             scripts.append(script_item)
 
-        if os.path.basename(file) in [
+        elif os.path.basename(file) in [
             "shinylive.css",
         ]:
             stylesheets.append(

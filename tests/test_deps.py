@@ -1,6 +1,7 @@
 """Tests for Shinylive dependency detection."""
 
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -155,3 +156,34 @@ def test_package_lists_are_sorted(fake_assets: Path):
         "numpy",
         "packaging",
     ]
+
+
+def test_base_htmldep_lists_each_file_once(monkeypatch: pytest.MonkeyPatch):
+    # Each base file belongs to exactly one of scripts, stylesheets, or resources,
+    # the same as in r-shinylive.
+    from shinylive import _deps
+
+    files = [
+        "shinylive/load-shinylive-sw.js",
+        "shinylive/run-python-blocks.js",
+        "shinylive/shinylive.css",
+        "shinylive/shinylive.js",
+    ]
+
+    def common_files(**kwargs: object) -> list[str]:
+        return files
+
+    monkeypatch.setattr(_deps, "shinylive_common_files", common_files)
+    monkeypatch.setattr(_deps, "shinylive_assets_dir", lambda: "/assets")
+
+    dep = _deps._shinylive_common_dep_htmldep()
+
+    def names(items: Sequence[str | _deps.HtmlDepItem]) -> list[str]:
+        return [x if isinstance(x, str) else x["name"] for x in items]
+
+    assert names(dep["scripts"]) == [
+        "shinylive/load-shinylive-sw.js",
+        "shinylive/run-python-blocks.js",
+    ]
+    assert names(dep["stylesheets"]) == ["shinylive/shinylive.css"]
+    assert names(dep["resources"]) == ["shinylive/shinylive.js"]
