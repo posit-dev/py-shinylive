@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
-* `shinylive extension base-htmldeps` no longer lists `load-shinylive-sw.js` and `run-python-blocks.js` as resources as well as scripts. Each file is now listed once, the same as in r-shinylive.
+* `shinylive extension base-htmldeps` no longer lists `load-shinylive-sw.js` and `run-python-blocks.js` as resources as well as scripts. Each file is now listed once, the same as in r-shinylive. (#91)
 
 * The `dev` and `test` extras are removed. Contributors install the development tools with `uv sync`, which reads the new `dev` dependency group.
 
