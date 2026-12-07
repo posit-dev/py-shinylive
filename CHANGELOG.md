@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
+* `shinylive extension base-htmldeps` no longer lists `load-shinylive-sw.js` and `run-python-blocks.js` as resources as well as scripts. Each file is now listed once, the same as in r-shinylive.
+
 * The `dev` and `test` extras are removed. Contributors install the development tools with `uv sync`, which reads the new `dev` dependency group.
 
 * Shinylive web assets are no longer pinned to one version per package release, so new assets releases no longer need a new version of shinylive. By default, the newest release in the `0.10.*` series is used. GitHub is checked for new releases at most once a day (once an hour after a failed check), and the result is saved in `versions.json` in the assets cache folder. This file is shared with the R shinylive package, so Quarto documents with both `shinylive-python` and `shinylive-r` blocks use one version. Offline, the newest downloaded matching version is used. A new series, like `0.11.*`, is only used by default after a shinylive update. (#69)
