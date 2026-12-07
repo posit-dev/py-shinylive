@@ -1,9 +1,8 @@
 # One check that a ruleset on `main` can require. Copied from posit-dev/shinylive.
 #
 # The PR checks are spread over several workflows (build.yml, pr-title.yaml,
-# test-deploy-app.yaml), and build.yml runs as a matrix whose job names change
-# with the matrix. A job can only `needs:` jobs in its own workflow, so no
-# single job there can wait on all of them. Instead, this job runs on every PR,
+# test-deploy-app.yaml). A job can only `needs:` jobs in its own workflow, so
+# no single job there can wait on all of them. Instead, this job runs on every PR,
 # waits for every other check run on the head commit, and passes only if each
 # one ended as `success` or `skipped`. It fails as soon as one fails, is
 # cancelled or times out. New workflows are covered without editing this file.
