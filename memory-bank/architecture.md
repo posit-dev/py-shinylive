@@ -42,7 +42,7 @@ flowchart TD
   E --> H[write_app_json<br/>render export_template, write app.json]
 ```
 
-1. Resolve the assets version (an exact version, a series like `"0.10.*"`,
+1. Resolve the assets version (an exact version, a series like `"0.11.*"`,
    or `"latest"`/`"*"`) to an exact version, download it if needed, and make it the
    version for the rest of the process (`set_assets_version()`).
 2. Copy the shared asset files into `destdir`. Files already there are not
@@ -137,7 +137,7 @@ Other folders:
 ## Pitfalls
 
 - **Two version numbers, and a third for packages.** `assets_version()` is the
-  web assets version (like `0.10.16`). `SHINYLIVE_PACKAGE_VERSION` is this
+  web assets version (like `0.11.0`). `SHINYLIVE_PACKAGE_VERSION` is this
   package's version (like `0.8.13`). The Pyodide packages have their own
   versions, read from the assets' `pyodide-lock.json`.
 - **`SHINYLIVE_ASSETS_VERSION` beats the default series.** A stale env var in

@@ -35,7 +35,9 @@ def test_assets_available():
         assert resp.getcode() == 200
 
 
-def test_copy_local_build_keeps_old_folder_when_source_is_missing(tmp_path: Path):
+def test_copy_local_build_keeps_old_folder_when_source_is_missing(
+    tmp_path: Path, test_assets_series: None
+):
     old = tmp_path / "shinylive-0.10.16"
     old.mkdir()
     with pytest.raises(RuntimeError, match="does not exist"):

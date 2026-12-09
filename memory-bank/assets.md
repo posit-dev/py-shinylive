@@ -27,8 +27,8 @@ Also in the cache folder: `versions.json`, and temp entries prefixed
 
 `parse_assets_version()` accepts:
 
-- an exact version, `"0.10.16"` (`kind="exact"`);
-- a series, `"0.10.*"` (`kind="pattern"`): the highest `0.10.x`;
+- an exact version, `"0.11.0"` (`kind="exact"`);
+- a series, `"0.11.*"` (`kind="pattern"`): the highest `0.11.x`;
 - `"latest"` or `"*"` (`kind="latest"`, `value` keeps what was typed): the
   newest release. It matches every release and uses the same daily check as a
   series.
@@ -39,7 +39,7 @@ Also in the cache folder: `versions.json`, and temp entries prefixed
 names the env var; the CLI turns it into a usage error.
 
 `_version/__init__.py` holds `SHINYLIVE_ASSETS_VERSION_DEFAULT` (the series,
-`"0.10.*"`) and `SHINYLIVE_ASSETS_VERSION_FALLBACK` (a known-good exact
+`"0.11.*"`) and `SHINYLIVE_ASSETS_VERSION_FALLBACK` (a known-good exact
 version, used when no match is known). The old name
 `SHINYLIVE_ASSETS_VERSION` still works through a module `__getattr__` with a
 `FutureWarning`.

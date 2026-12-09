@@ -3,11 +3,11 @@ SHINYLIVE_PACKAGE_VERSION = "0.8.13"
 
 # The Shinylive assets series used by default. Patch releases in this series are picked
 # up without a package release. Bump for a new minor series.
-SHINYLIVE_ASSETS_VERSION_DEFAULT = "0.10.*"
+SHINYLIVE_ASSETS_VERSION_DEFAULT = "0.11.*"
 
 # A known-good version in the default series, tested at package release. Used when no
 # matching version is known.
-SHINYLIVE_ASSETS_VERSION_FALLBACK = "0.10.16"
+SHINYLIVE_ASSETS_VERSION_FALLBACK = "0.11.0"
 
 
 def __getattr__(name: str) -> str:

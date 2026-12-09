@@ -19,7 +19,8 @@ from click.testing import CliRunner
 import shinylive._assets as assets
 import shinylive._assets_version as av
 from shinylive._main import main, use_quarto_assets_version
-from shinylive._version import SHINYLIVE_ASSETS_VERSION_FALLBACK
+
+from .conftest import TEST_ASSETS_FALLBACK
 
 # Saved before the `offline` fixture replaces it
 real_fetch_assets_versions = av.fetch_assets_versions
@@ -36,8 +37,12 @@ class Calls:
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Calls]:
-    """Fail on any network use unless a test replaces these functions."""
+def offline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, test_assets_series: None
+) -> Iterator[Calls]:
+    """Fail on any network use unless a test replaces these functions.
+
+    Also pins the default series to 0.10 (see `test_assets_series`)."""
     av._reset()
     monkeypatch.delenv("SHINYLIVE_ASSETS_VERSION", raising=False)
     monkeypatch.setattr(assets, "shinylive_cache_dir", lambda: str(tmp_path))
@@ -274,7 +279,7 @@ def test_resolve_offline_uses_local_then_fallback(tmp_path: Path):
     empty = tmp_path / "empty"
     with pytest.warns(UserWarning):
         v = av.resolve_assets_version("0.10.*", empty, now=NOW, download=False)
-    assert v == SHINYLIVE_ASSETS_VERSION_FALLBACK
+    assert v == TEST_ASSETS_FALLBACK
 
     av._reset()
     with pytest.raises(RuntimeError, match="No Shinylive assets version matches"):
@@ -347,7 +352,7 @@ def test_resolve_download_failure_tries_fallback(
     monkeypatch.setattr(assets, "download_shinylive", download)
     with pytest.warns(UserWarning, match="broken release"):
         v = av.resolve_assets_version("0.10.*", tmp_path, now=NOW)
-    assert v == SHINYLIVE_ASSETS_VERSION_FALLBACK
+    assert v == TEST_ASSETS_FALLBACK
 
 
 def test_exact_version_outside_default_warns_once():
@@ -358,7 +363,7 @@ def test_exact_version_outside_default_warns_once():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         av.resolve_assets_version("0.9.1")
-        av.resolve_assets_version(SHINYLIVE_ASSETS_VERSION_FALLBACK)
+        av.resolve_assets_version(TEST_ASSETS_FALLBACK)
 
 
 def test_assets_version_input_and_session(
@@ -497,7 +502,7 @@ def test_failed_fallback_download_is_reported(
         raise OSError(f"no v{version}")
 
     monkeypatch.setattr(assets, "download_shinylive", fail)
-    match = f"fallback v{SHINYLIVE_ASSETS_VERSION_FALLBACK} also failed: no v"
+    match = f"fallback v{TEST_ASSETS_FALLBACK} also failed: no v"
     with pytest.raises(RuntimeError, match=match):
         av.resolve_assets_version("0.10.*", tmp_path, now=NOW)
 
@@ -703,7 +708,10 @@ def test_old_assets_version_constant_warns():
     import shinylive._version as version
 
     with pytest.warns(FutureWarning, match="no longer the Shinylive assets version"):
-        assert version.SHINYLIVE_ASSETS_VERSION == SHINYLIVE_ASSETS_VERSION_FALLBACK
+        assert (
+            version.SHINYLIVE_ASSETS_VERSION
+            == version.SHINYLIVE_ASSETS_VERSION_FALLBACK
+        )
 
 
 def make_local_build(tmp_path: Path, version: str) -> Path:
