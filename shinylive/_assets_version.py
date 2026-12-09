@@ -4,7 +4,10 @@ A version input is one of:
 
 * an exact version, such as `"0.10.16"`
 * a series, such as `"0.10.*"` (the highest 0.10.x)
-* `"latest"` (the newest release, checked on GitHub every time)
+* `"latest"` or `"*"` (the newest release)
+
+For a series or `"latest"`, GitHub is checked for new releases at most once a day
+(once an hour after a failed check).
 
 This matches the R package (posit-dev/r-shinylive#218). Both packages use the same
 cache folder and the same `versions.json` file, so they choose the same version.
@@ -33,8 +36,8 @@ from ._version import (
 VERSIONS_CHECK_HOURS = 24
 VERSIONS_RETRY_HOURS = 1
 VERSIONS_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-ASSETS_RELEASES_URL = "https://github.com/posit-dev/shinylive/releases"
 ASSETS_RELEASES_API_URL = "https://api.github.com/repos/posit-dev/shinylive/releases"
+GITHUB_TIMEOUT_SECONDS = 3
 
 
 class VersionSpec(NamedTuple):
@@ -44,7 +47,7 @@ class VersionSpec(NamedTuple):
 
 
 def parse_assets_version(x: str) -> VersionSpec:
-    if x == "latest":
+    if x in ("latest", "*"):
         return VersionSpec("latest", x, ())
     if re.fullmatch(r"[0-9]+(\.[0-9]+)*", x):
         return VersionSpec("exact", x, _parts(x))
@@ -52,7 +55,7 @@ def parse_assets_version(x: str) -> VersionSpec:
         return VersionSpec("pattern", x, _parts(x[:-2]))
     raise ValueError(
         f"Invalid Shinylive assets version: {x!r}. Use an exact version "
-        '("0.10.16"), a series ("0.10.*"), or "latest".'
+        '("0.10.16"), a series ("0.10.*"), or "latest" (or "*").'
     )
 
 
@@ -85,16 +88,16 @@ def max_version(versions: list[str]) -> str:
 # Saved in the assets cache folder, and shared with the R package:
 # {
 #   "checked_at": "2026-11-20T17:03:00Z",
-#   "latest": "0.11.0",
 #   "versions": ["0.11.0", "0.10.17"],
 #   "error": "<reason>"            # only when the last check failed
 # }
+#
+# Older versions also wrote a "latest" field. It is ignored when read.
 
 
 @dataclass
 class VersionsInfo:
     checked_at: datetime
-    latest: Optional[str] = None
     versions: list[str] = field(default_factory=list[str])
     error: Optional[str] = None
 
@@ -113,10 +116,9 @@ def read_versions_json(dir: str | Path) -> VersionsInfo | None:
         ).replace(tzinfo=timezone.utc)
         raw: Any = data.get("versions")
         versions = cast("list[Any]", raw) if isinstance(raw, list) else []
-        latest, error = data.get("latest"), data.get("error")
+        error = data.get("error")
         return VersionsInfo(
             checked_at=checked_at,
-            latest=latest if isinstance(latest, str) else None,
             versions=[v for v in versions if isinstance(v, str)],
             error=error if isinstance(error, str) else None,
         )
@@ -129,7 +131,6 @@ def write_versions_json(info: VersionsInfo, dir: str | Path) -> None:
     dir.mkdir(parents=True, exist_ok=True)
     data: dict[str, object] = {
         "checked_at": info.checked_at.strftime(VERSIONS_TIME_FORMAT),
-        "latest": info.latest,
         "versions": info.versions,
     }
     if info.error is not None:
@@ -157,39 +158,23 @@ def versions_check_due(info: VersionsInfo | None, now: datetime) -> bool:
 
 
 def check_versions_info(
-    info: VersionsInfo | None, *, force: bool = False, now: Optional[datetime] = None
+    info: VersionsInfo | None, *, now: Optional[datetime] = None
 ) -> VersionsInfo | None:
-    """Run the GitHub check when due (or when `force=True`) and return the new
-    versions info, or `info` itself when no check is due. A failed check records
+    """Fetch the full release list from GitHub when a check is due, and return the
+    new versions info, or `info` itself when no check is due. A failed check records
     `error` but keeps the old versions. Nothing is saved; see
     `save_versions_json()`."""
     now = now or datetime.now(timezone.utc)
-    if not force and not versions_check_due(info, now):
+    if not versions_check_due(info, now):
         return info
-
-    old_latest = info.latest if info else None
-    old_versions = info.versions if info else []
-    latest: Optional[str] = None
     try:
-        latest = fetch_latest_assets_version()
-        versions = old_versions
-        # Fetch the full list only when the latest tag changes. This assumes releases
-        # only move forward: an older series gets no new patch release after a newer
-        # series is out.
-        if latest != old_latest or len(versions) == 0:
-            versions = fetch_assets_versions()
-        new_info = VersionsInfo(checked_at=now, latest=latest, versions=versions)
+        return VersionsInfo(checked_at=now, versions=fetch_assets_versions())
     except Exception as e:
-        known = ([latest] if latest else []) + old_versions
-        new_info = VersionsInfo(
+        return VersionsInfo(
             checked_at=now,
-            # Keep the old `latest`, so the next check fetches the full list
-            latest=old_latest,
-            # A newly seen latest tag is still a known release
-            versions=list(dict.fromkeys(known)),
+            versions=info.versions if info else [],
             error=str(e) or type(e).__name__,
         )
-    return new_info
 
 
 def save_versions_json(info: VersionsInfo, dir: str | Path) -> None:
@@ -206,12 +191,10 @@ def drop_versions_newer_than(
     info: VersionsInfo, spec: VersionSpec, chosen: str, error: str, now: datetime
 ) -> VersionsInfo:
     """Return `info` without the releases matching `spec` that are newer than
-    `chosen`, as after they failed to download. `latest` is cleared, so the next
-    check (in `VERSIONS_RETRY_HOURS`, since `error` is set) fetches the full list
-    again."""
+    `chosen`, as after they failed to download. Since `error` is set, the next
+    check is in `VERSIONS_RETRY_HOURS`."""
     return VersionsInfo(
         checked_at=now,
-        latest=None,
         versions=[
             v
             for v in info.versions
@@ -221,39 +204,14 @@ def drop_versions_newer_than(
     )
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: object, **kwargs: object) -> None:
-        return None
-
-
-def fetch_latest_assets_version() -> str:
-    """Return the newest release version, read from where `<releases>/latest`
-    redirects to. This is not the GitHub API, so it has no rate limit."""
-    opener = urllib.request.build_opener(_NoRedirect)
-    req = urllib.request.Request(ASSETS_RELEASES_URL + "/latest", method="HEAD")
-    try:
-        resp = opener.open(req, timeout=3)
-        url = resp.geturl()
-    except urllib.error.HTTPError as e:
-        if e.code not in (301, 302, 303, 307, 308):
-            raise
-        url = e.headers.get("Location", "")
-    return latest_tag_version(url)
-
-
-def latest_tag_version(url: str) -> str:
-    m = re.search(r"/releases/tag/v([0-9]+(?:\.[0-9]+)*)$", url)
-    if m is None:
-        raise RuntimeError(f"Can't find the latest Shinylive assets version in {url}")
-    return m.group(1)
-
-
 def _get_github_json(url: str, token: Optional[str]) -> Any:
     headers = {"Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    # Each step (connecting, and each read) may take at most this long, so an
+    # unreachable GitHub fails fast instead of holding up the command.
+    with urllib.request.urlopen(req, timeout=GITHUB_TIMEOUT_SECONDS) as resp:
         return json.load(resp)
 
 
@@ -384,7 +342,7 @@ def resolve_assets_version(
     info = read_versions_json(dir)
     saved_info = info
     if check:
-        info = check_versions_info(info, force=spec.kind == "latest", now=now)
+        info = check_versions_info(info, now=now)
     local = local_assets_versions(dir)
     chosen = _choose_version(spec, info, local, check=check)
     if download and chosen not in local:
@@ -433,27 +391,32 @@ def _resolve_exact(version: str, dir: Path, *, download: bool, warn: bool) -> st
 def _choose_version(
     spec: VersionSpec, info: VersionsInfo | None, local: list[str], *, check: bool
 ) -> str:
-    """Return the highest known or downloaded match, else the fallback version."""
+    """Return the highest known or downloaded match, else the fallback version (for
+    a series that holds it)."""
     released = info.versions if info else []
-    released_match = any(assets_version_matches(v, spec) for v in released)
     known = list(dict.fromkeys(released + local))
     matches = [v for v in known if assets_version_matches(v, spec)]
-    fallback = SHINYLIVE_ASSETS_VERSION_FALLBACK
+    fallback = _fallback_for(spec)
     if len(matches) == 0:
-        if not assets_version_matches(fallback, spec):
+        if fallback is None:
+            failed = (
+                f" The last check for releases failed: {info.error}."
+                if check and info is not None and info.error is not None
+                else ""
+            )
             raise RuntimeError(
                 f"No Shinylive assets version matches {spec.value!r}. "
-                f"Known versions: {', '.join(known) or '(none)'}. "
-                f"Pass an exact version instead, such as {fallback!r}."
+                f"Known versions: {', '.join(known) or '(none)'}.{failed} "
+                "Pass an exact version instead, such as "
+                f"{SHINYLIVE_ASSETS_VERSION_FALLBACK!r}."
             )
         matches = [fallback]
     chosen = max_version(matches)
 
-    # The last check (or the download after it) failed and no known release matches,
-    # so the result may be old ("latest" matches every release). Every process warns
-    # until the next check, as each of them may use an old version.
-    old = spec.kind == "latest" or not released_match
-    if check and info is not None and info.error is not None and old:
+    # The last check (or the download after it) failed, so the result may be old.
+    # Every process warns until the next check, as each of them may use an old
+    # version.
+    if check and info is not None and info.error is not None:
         retry_at = info.checked_at + timedelta(hours=VERSIONS_RETRY_HOURS)
         _warn(
             f"The check for new Shinylive assets releases at "
@@ -463,6 +426,15 @@ def _choose_version(
             "Set GITHUB_PAT if GitHub is limiting requests, or pass an exact version."
         )
     return chosen
+
+
+def _fallback_for(spec: VersionSpec) -> Optional[str]:
+    """The fallback version, used when nothing else matches, but only for a series
+    that holds it. `"latest"` never uses it: with no known release, it is an error."""
+    fallback = SHINYLIVE_ASSETS_VERSION_FALLBACK
+    if spec.kind == "pattern" and assets_version_matches(fallback, spec):
+        return fallback
+    return None
 
 
 def _download_or_fall_back(
@@ -480,13 +452,9 @@ def _download_or_fall_back(
         error = e
 
     local_matches = [v for v in local if assets_version_matches(v, spec)]
-    fallback = SHINYLIVE_ASSETS_VERSION_FALLBACK
+    fallback = _fallback_for(spec)
     fallback_note = ""
-    if (
-        len(local_matches) == 0
-        and chosen != fallback
-        and assets_version_matches(fallback, spec)
-    ):
+    if len(local_matches) == 0 and fallback is not None and chosen != fallback:
         try:
             download_shinylive(destdir=dir, version=fallback)
             local_matches = [fallback]

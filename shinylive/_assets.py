@@ -44,9 +44,9 @@ def download_shinylive(
     destdir
         The assets cache folder. Defaults to `shinylive_cache_dir()`.
     version
-        The version to download from GitHub: an exact version, a series, or "latest".
-        When `None`, `SHINYLIVE_ASSETS_VERSION` or the default series is used. Ignored
-        when `url` is set.
+        The version to download from GitHub: an exact version, a series, or "latest"
+        (or "*"). When `None`, `SHINYLIVE_ASSETS_VERSION` or the default series is
+        used. Ignored when `url` is set.
     url
         A direct link to an assets tarball, such as a mirror. When set, `version` is
         not used. The folder made in `destdir` is the top-level folder of the tarball
@@ -333,9 +333,9 @@ def ensure_shinylive_assets(
     destdir
         The assets cache folder. Defaults to `shinylive_cache_dir()`.
     version
-        An exact version, a series, or "latest". It is resolved to an exact version,
-        which names the folder to look for: `<destdir>/shinylive-<version>`. When
-        `None`, the version used by this process (`assets_version()`) is used.
+        An exact version, a series, or "latest" (or "*"). It is resolved to an exact
+        version, which names the folder to look for: `<destdir>/shinylive-<version>`.
+        When `None`, the version used by this process (`assets_version()`) is used.
     url
         A direct link to an assets tarball, such as a mirror. When set, GitHub is never
         used: the version is chosen from `versions.json` and the downloaded folders,
@@ -389,9 +389,10 @@ def cleanup_shinylive_assets(
     shinylive_dir
         The directory where shinylive is stored.
     keep
-        Exact versions (`"0.10.16"`), series (`"0.10.*"`), or `"latest"`. For a
-        series, only the newest downloaded match is kept. Defaults to the default
-        series, plus the `SHINYLIVE_ASSETS_VERSION` environment variable if set.
+        Exact versions (`"0.10.16"`), series (`"0.10.*"`), or `"latest"` (or
+        `"*"`). For a series, only the newest downloaded match is kept. Defaults to
+        the default series, plus the `SHINYLIVE_ASSETS_VERSION` environment variable
+        if set.
     """
 
     shinylive_dir = Path(shinylive_dir)

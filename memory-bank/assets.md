@@ -29,7 +29,9 @@ Also in the cache folder: `versions.json`, and temp entries prefixed
 
 - an exact version, `"0.10.16"` (`kind="exact"`);
 - a series, `"0.10.*"` (`kind="pattern"`): the highest `0.10.x`;
-- `"latest"`: the newest release, checked on GitHub every time.
+- `"latest"` or `"*"` (`kind="latest"`, `value` keeps what was typed): the
+  newest release. It matches every release and uses the same daily check as a
+  series.
 
 `assets_version_input(version)` picks the input: a non-`None` argument, then
 `SHINYLIVE_ASSETS_VERSION` (an empty value counts as unset), then
@@ -47,15 +49,18 @@ version, used when no match is known). The old name
 Shared with r-shinylive, same format:
 
 ```json
-{"checked_at": "2026-11-20T17:03:00Z", "latest": "0.11.0",
+{"checked_at": "2026-11-20T17:03:00Z",
  "versions": ["0.11.0", "0.10.17"], "error": "<only when the last check failed>"}
 ```
 
 - A check is due after 24 hours, or 1 hour after a failed check, or if the
   clock went backwards (`versions_check_due()`).
-- `check_versions_info()` reads where `/releases/latest` redirects to (no rate
-  limit), and fetches the full release list from the GitHub API only when the
-  latest tag changed or the saved list is empty. `GITHUB_PAT` or `GITHUB_TOKEN` is used if set; a 401
+- Older versions also wrote a `"latest"` field. Reading ignores it, so old
+  files still work. Older packages reading a new file (no `"latest"`) see a
+  changed tag and fetch the full list, which is fine.
+- `check_versions_info()` fetches the full release list from the GitHub API on
+  every due check, so a new patch to an older series (say 0.10.18 after 0.11.0)
+  is found within a day. `GITHUB_PAT` or `GITHUB_TOKEN` is used if set; a 401
   retries without it.
 - A failed check keeps the old list and records `error`.
 - `write_versions_json()` writes a temp file and renames it. A read-only cache
@@ -66,10 +71,12 @@ Shared with r-shinylive, same format:
 - Exact: returns it, downloading it first if `download=True`; warns once if it
   is outside the default series.
 - Series or `"latest"`: reads `versions.json`, runs the check if `check=True`
-  (always for `"latest"`), and picks the highest known or downloaded match, or
-  the fallback version. With `download=True` it downloads the choice; if that
-  fails it uses the highest downloaded match (or downloads the fallback) and
-  warns. The new `versions.json` is saved only once the chosen version is
+  and one is due, and picks the highest known or downloaded match. With no
+  match, a series that holds the fallback version uses it; anything else
+  (including `"latest"`) errors. With `download=True` it downloads the choice;
+  if that fails it uses the highest downloaded match (or, for a series that
+  holds it, downloads the fallback) and warns. While the last check has an
+  `error`, every series or `"latest"` pick warns that the check failed. The new `versions.json` is saved only once the chosen version is
   downloaded, so later commands that only read it never pick a version they
   would have to download.
 - Series and `"latest"` results are memoized per `(input, dir, download,

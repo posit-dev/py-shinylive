@@ -82,9 +82,9 @@ For more information, see the [examples folder](https://github.com/posit-dev/py-
 
 ## Shinylive asset management
 
-Each version of the Shinylive Python package uses a series of the Shinylive web assets, such as `0.10.*`. ([See the releases here](https://github.com/posit-dev/shinylive/releases).) By default, the newest release in the series is used, so new assets patch releases do not need a new version of this package. GitHub is checked for new releases at most once a day (once an hour after a failed check), and the result is saved in `versions.json` in the assets cache folder. The R shinylive package uses the same file, so both packages choose the same version. Offline, the newest downloaded matching version is used.
+Each version of the Shinylive Python package uses a series of the Shinylive web assets, such as `0.10.*`. ([See the releases here](https://github.com/posit-dev/shinylive/releases).) By default, the newest release in the series is used, so new assets patch releases do not need a new version of this package. GitHub is checked for new releases at most once a day (once an hour after a failed check), and the result is saved in `versions.json` in the assets cache folder. The R shinylive package uses the same file, so both packages choose the same version. If the check fails, the newest known match (in the saved list or already downloaded) is used with a warning. If nothing matches, it is an error, except that the default series falls back to `0.10.16`. To avoid the check, use an exact version, such as `0.10.16`.
 
-To choose a different version, use `shinylive export --assets-version` or set the `SHINYLIVE_ASSETS_VERSION` environment variable. Both accept an exact version (`0.10.16`), a series (`0.11.*`), or `latest` (check GitHub every time). Pin an exact version for builds that must repeat exactly, such as in CI.
+To choose a different version, use `shinylive export --assets-version` or set the `SHINYLIVE_ASSETS_VERSION` environment variable. Both accept an exact version (`0.10.16`), a series (`0.11.*`), or `latest` (also `*`, the newest release, with the same daily check). Pin an exact version for builds that must repeat exactly, such as in CI.
 
 To see which version of this Python package you have, and which series of the web assets it uses, simply run `shinylive` at the command prompt:
 

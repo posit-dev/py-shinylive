@@ -96,8 +96,11 @@ version_txt = f"""
 
 ASSETS_VERSION_HELP = f"""Shinylive assets version: an exact version
 ("{SHINYLIVE_ASSETS_VERSION_FALLBACK}"), a series ("{SHINYLIVE_ASSETS_VERSION_DEFAULT}",
-the newest matching release, checked on GitHub at most once a day), or "latest".
-Defaults to the SHINYLIVE_ASSETS_VERSION environment variable if set, and otherwise
+the newest matching release), or "latest" (or "*", the newest release). For a series
+or "latest", GitHub is checked for new releases at most once a day (once an hour after
+a failed check). If the check fails, the newest known match (in the saved list or
+already downloaded) is used with a warning. If nothing matches, it is an error, except
+that the default series falls back to "{SHINYLIVE_ASSETS_VERSION_FALLBACK}". To avoid the check, use an exact version, such as "{SHINYLIVE_ASSETS_VERSION_FALLBACK}". Defaults to the SHINYLIVE_ASSETS_VERSION environment variable if set, and otherwise
 "{SHINYLIVE_ASSETS_VERSION_DEFAULT}"."""
 
 
@@ -105,7 +108,7 @@ def check_assets_version(
     ctx: click.Context, param: click.Parameter, value: str | tuple[str, ...] | None
 ) -> str | tuple[str, ...] | None:
     """Click callback: reject a version input that is not an exact version, a series,
-    or "latest"."""
+    or "latest" (or "*")."""
     values: tuple[str, ...] = (
         value if isinstance(value, tuple) else (() if value is None else (value,))
     )
@@ -348,8 +351,8 @@ cleanup_help = "Remove all versions of local assets except the ones to keep."
     multiple=True,
     callback=check_assets_version,
     help=f"""Version to keep: an exact version ("{SHINYLIVE_ASSETS_VERSION_FALLBACK}"),
-    a series ("{SHINYLIVE_ASSETS_VERSION_DEFAULT}"), or "latest". For a series, only
-    the newest downloaded match is kept. Can be used more than once. Defaults to
+    a series ("{SHINYLIVE_ASSETS_VERSION_DEFAULT}"), or "latest" (or "*"). For a series,
+    only the newest downloaded match is kept. Can be used more than once. Defaults to
     "{SHINYLIVE_ASSETS_VERSION_DEFAULT}", plus the SHINYLIVE_ASSETS_VERSION environment
     variable if set.""",
 )
