@@ -1,5 +1,5 @@
 # The version of this Python package.
-SHINYLIVE_PACKAGE_VERSION = "0.8.13"
+SHINYLIVE_PACKAGE_VERSION = "0.9.0"
 
 # The Shinylive assets series used by default. Patch releases in this series are picked
 # up without a package release. Bump for a new minor series.
