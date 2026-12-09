@@ -42,8 +42,9 @@ step while the workflow still shows success. To recover, delete the GH Release
 **Asset tests only run on a release in CI.** Tests marked
 `skip_if_not_release` are skipped on PRs and pushes, but the `deploy` job runs
 `make test` with them. A broken asset test is first seen in CI after the tag is
-pushed, and it blocks the publish. So run `make test` locally (it runs all
-tests) before the gate.
+pushed, and it blocks the publish. So run them locally before the gate, with
+`GITHUB_EVENT_NAME=release make test`. Plain `make test` still skips
+`test_assets_available`.
 
 ## Phase 0: Get started
 
@@ -104,7 +105,7 @@ tests) before the gate.
    code.
    ```bash
    make check
-   make test        # includes the asset tests that CI skips on PRs
+   GITHUB_EVENT_NAME=release make test   # also runs the release-only tests
    ```
 5. Commit with `release: vX.Y.Z`, push, and open the PR titled
    `release: vX.Y.Z` against `main`.
@@ -206,7 +207,7 @@ Ask which apply:
 |---------|--------------|-----|
 | GH Release title `vX.Y.Z` or `py-shinylive X.Y.Z` | Publish step skipped, workflow green, nothing on PyPI | Delete the GH Release (keep the tag), create it with `shinylive X.Y.Z` |
 | Tagging the RC branch commit | Tag points at a commit not on `main` | Tag the squash commit on `main` |
-| Skipping `make test` locally | Asset test fails only in the release run and blocks publish | Run `make test` before the gate |
+| Running plain `make test` locally | `test_assets_available` is skipped; it fails only in the release run and blocks publish | Run `GITHUB_EVENT_NAME=release make test` before the gate |
 | Reporting CI from `gh pr checks \| head` | A failing check is hidden | Filter to non-passing checks |
 | Merging the bot PR on the feedstock as is after a build backend change | conda build fails with a missing backend | Update `requirements.host` |
 | Releasing py-shinylive alone after a shared change | Mixed Quarto documents break | Release r-shinylive at about the same time |
