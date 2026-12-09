@@ -139,17 +139,20 @@ After the user says yes:
    ```bash
    gh pr merge <N> --squash --subject "release: vX.Y.Z (#N)"
    ```
-2. Tag the squash commit:
+2. Tag the squash commit by its SHA. Do not `git checkout main`; in a git
+   worktree it fails when another worktree has `main` checked out.
    ```bash
-   git fetch origin && git checkout main && git pull
-   git log -1 --oneline   # must be the release commit
-   git tag vX.Y.Z && git push origin vX.Y.Z
+   sha=$(gh pr view <N> --json mergeCommit --jq .mergeCommit.oid)
+   git fetch origin && git log -1 --oneline "$sha"   # must be `release: vX.Y.Z (#N)`
+   git tag vX.Y.Z "$sha" && git push origin vX.Y.Z
    ```
 3. Create the GH Release. The body is the CHANGELOG section for this version,
    without its header. Check the format of past releases first
    (`gh api repos/posit-dev/py-shinylive/releases --jq '.[:3][] | .body'`).
    ```bash
-   gh release create vX.Y.Z --title "shinylive X.Y.Z" --notes-file <notes.md> --latest
+   git show origin/main:CHANGELOG.md \
+     | awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{if(f)exit} f' > notes.md
+   gh release create vX.Y.Z --title "shinylive X.Y.Z" --notes-file notes.md --latest --verify-tag
    ```
 4. Watch the `Build and test` run for the release event, and confirm the
    `Deploy to PyPI` job ran its `Publish to PyPI` step (not skipped):
@@ -180,6 +183,9 @@ About a few hours after PyPI, the conda-forge bot opens a version bump PR on
      build runs with `--no-build-isolation`;
    - `requirements.run` must match `[project] dependencies` (conda names use
      `_`, e.g. `typing_extensions`).
+   If the edit is needed, open an issue on the feedstock right after the
+   PyPI publish that says what to change, so it is not lost before the bot
+   PR arrives.
 3. Wait for its CI, then merge (or ask a maintainer to).
 
 ## Phase 5: Downstream follow-ups
