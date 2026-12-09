@@ -108,6 +108,7 @@ def test_find_recursive_deps():
         "referencing",
         "rpds-py",
         "six",
+        "typing-extensions",
     ]
 
     assert sorted(_find_recursive_deps(["opencv-python"])) == [

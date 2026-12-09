@@ -2,8 +2,8 @@
 
 A version input is one of:
 
-* an exact version, such as `"0.10.16"`
-* a series, such as `"0.10.*"` (the highest 0.10.x)
+* an exact version, such as `"0.11.0"`
+* a series, such as `"0.11.*"` (the highest 0.11.x)
 * `"latest"` or `"*"` (the newest release)
 
 For a series or `"latest"`, GitHub is checked for new releases at most once a day
@@ -55,7 +55,7 @@ def parse_assets_version(x: str) -> VersionSpec:
         return VersionSpec("pattern", x, _parts(x[:-2]))
     raise ValueError(
         f"Invalid Shinylive assets version: {x!r}. Use an exact version "
-        '("0.10.16"), a series ("0.10.*"), or "latest" (or "*").'
+        '("0.11.0"), a series ("0.11.*"), or "latest" (or "*").'
     )
 
 

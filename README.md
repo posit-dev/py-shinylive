@@ -82,9 +82,9 @@ For more information, see the [examples folder](https://github.com/posit-dev/py-
 
 ## Shinylive asset management
 
-Each version of the Shinylive Python package uses a series of the Shinylive web assets, such as `0.10.*`. ([See the releases here](https://github.com/posit-dev/shinylive/releases).) By default, the newest release in the series is used, so new assets patch releases do not need a new version of this package. GitHub is checked for new releases at most once a day (once an hour after a failed check), and the result is saved in `versions.json` in the assets cache folder. The R shinylive package uses the same file, so both packages choose the same version. If the check fails, the newest known match (in the saved list or already downloaded) is used with a warning. If nothing matches, it is an error, except that the default series falls back to `0.10.16`. To avoid the check, use an exact version, such as `0.10.16`.
+Each version of the Shinylive Python package uses a series of the Shinylive web assets, such as `0.11.*`. ([See the releases here](https://github.com/posit-dev/shinylive/releases).) By default, the newest release in the series is used, so new assets patch releases do not need a new version of this package. GitHub is checked for new releases at most once a day (once an hour after a failed check), and the result is saved in `versions.json` in the assets cache folder. The R shinylive package uses the same file, so both packages choose the same version. If the check fails, the newest known match (in the saved list or already downloaded) is used with a warning. If nothing matches, it is an error, except that the default series falls back to `0.11.0`. To avoid the check, use an exact version, such as `0.11.0`.
 
-To choose a different version, use `shinylive export --assets-version` or set the `SHINYLIVE_ASSETS_VERSION` environment variable. Both accept an exact version (`0.10.16`), a series (`0.11.*`), or `latest` (also `*`, the newest release, with the same daily check). Pin an exact version for builds that must repeat exactly, such as in CI.
+To choose a different version, use `shinylive export --assets-version` or set the `SHINYLIVE_ASSETS_VERSION` environment variable. Both accept an exact version (`0.11.0`), a series (`0.10.*`), or `latest` (also `*`, the newest release, with the same daily check). Pin an exact version for builds that must repeat exactly, such as in CI.
 
 To see which version of this Python package you have, and which series of the web assets it uses, simply run `shinylive` at the command prompt:
 
@@ -93,7 +93,7 @@ $ shinylive
 Usage: shinylive [OPTIONS] COMMAND [ARGS]...
 
   shinylive Python package version: 0.8.13
-  shinylive web assets series:      0.10.*
+  shinylive web assets series:      0.11.*
 ...
 ```
 
@@ -103,7 +103,7 @@ The web assets will be downloaded and cached the first time you run `shinylive e
 
 ```
 $ shinylive assets download
-Downloading https://github.com/posit-dev/shinylive/releases/download/v0.10.16/shinylive-0.10.16.tar.gz...
+Downloading https://github.com/posit-dev/shinylive/releases/download/v0.11.0/shinylive-0.11.0.tar.gz...
 Unzipping to /Users/username/Library/Caches/shinylive/
 ```
 
@@ -111,16 +111,16 @@ To see what versions you have installed, run `shinylive assets info`:
 
 ```
 $ shinylive assets info
-    shinylive web assets version: 0.10.16
-    Default assets series: 0.10.*
+    shinylive web assets version: 0.11.0
+    Default assets series: 0.11.*
     Last checked for new assets: 2026-11-25T15:54:25Z
 
     Local cached shinylive asset dir:
     /Users/username/Library/Caches/shinylive
 
     Installed versions:
+    /Users/username/Library/Caches/shinylive/shinylive-0.11.0
     /Users/username/Library/Caches/shinylive/shinylive-0.10.16
-    /Users/username/Library/Caches/shinylive/shinylive-0.10.15
     /Users/username/Library/Caches/shinylive/shinylive-0.9.1
 ```
 
@@ -128,8 +128,8 @@ You can remove old versions with `shinylive assets cleanup`. By default, this ke
 
 ```
 $ shinylive assets cleanup
-Keeping version 0.10.16
-Removing /Users/username/Library/Caches/shinylive/shinylive-0.10.15
+Keeping version 0.11.0
+Removing /Users/username/Library/Caches/shinylive/shinylive-0.10.16
 Removing /Users/username/Library/Caches/shinylive/shinylive-0.9.1
 ```
 
@@ -137,5 +137,5 @@ If you want to force it to remove a specific version, use the `shinylive assets 
 
 ```
 $ shinylive assets remove 0.10.15
-Removing /Users/username/Library/Caches/shinylive/shinylive-0.10.15
+Removing /Users/username/Library/Caches/shinylive/shinylive-0.10.16
 ```

@@ -43,6 +43,24 @@ FAKE_PACKAGES: dict[str, dict[str, Any]] = {
 FAKE_LOCK: dict[str, object] = {"info": {}, "packages": FAKE_PACKAGES}
 
 
+# Many tests use made-up 0.10.x versions. `test_assets_series` pins the default
+# series and fallback to these, so the tests keep working when the package moves
+# to a new series. Tests that use real downloaded assets must not use it.
+TEST_ASSETS_SERIES = "0.10.*"
+TEST_ASSETS_FALLBACK = "0.10.16"
+
+
+@pytest.fixture
+def test_assets_series(monkeypatch: pytest.MonkeyPatch) -> None:
+    for module in (av, assets):
+        monkeypatch.setattr(
+            module, "SHINYLIVE_ASSETS_VERSION_DEFAULT", TEST_ASSETS_SERIES
+        )
+        monkeypatch.setattr(
+            module, "SHINYLIVE_ASSETS_VERSION_FALLBACK", TEST_ASSETS_FALLBACK
+        )
+
+
 def _write(path: Path, content: str = "x") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)

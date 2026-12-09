@@ -389,7 +389,7 @@ def cleanup_shinylive_assets(
     shinylive_dir
         The directory where shinylive is stored.
     keep
-        Exact versions (`"0.10.16"`), series (`"0.10.*"`), or `"latest"` (or
+        Exact versions (`"0.11.0"`), series (`"0.11.*"`), or `"latest"` (or
         `"*"`). For a series, only the newest downloaded match is kept. Defaults to
         the default series, plus the `SHINYLIVE_ASSETS_VERSION` environment variable
         if set.
