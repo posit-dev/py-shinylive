@@ -116,6 +116,7 @@ typings/
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/memory-bank/
+!/.agents/skills/release-py-shinylive/
 
 # uv
 uv.lock

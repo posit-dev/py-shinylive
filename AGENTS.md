@@ -55,6 +55,7 @@ Task-specific instructions live in `.agents/skills/` (`.claude/skills` is a
 symlink to it):
 
 - `memory-bank`: find, read, and update the docs in `memory-bank/`.
+- `release-py-shinylive`: release a new version to PyPI, step by step.
 
 Only allowlisted skills are tracked, so when adding or removing one, update
 the `!/.agents/skills/<name>/` lines in `.gitignore` to match.
