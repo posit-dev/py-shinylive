@@ -48,13 +48,13 @@ caches. Use it to test export and package code with no network.
 
 - points `assets.shinylive_cache_dir` at `tmp_path`;
 - calls `_assets_version._reset()` (memo, warnings, session version);
-- replaces `fetch_latest_assets_version` and `fetch_assets_versions` with
-  fakes that raise `AssertionError("network used")`; call `fake_github()` to
-  give them data;
+- replaces `fetch_assets_versions` and `urllib.request.OpenerDirector.open`
+  with fakes that raise `AssertionError("network used")` and count the tries
+  in `calls.network`; call `fake_github()` to give the release list;
 - replaces `download_shinylive` with a fake that records each version in
   `calls.downloads` (`Calls`).
 
-Helpers: `fake_github()` sets the latest tag and list; `write_info()` writes a
+Helpers: `fake_github()` sets the release list (counted in `calls.versions`); `write_info()` writes a
 `versions.json`; the `real_download` fixture runs the real
 `download_shinylive()` against a local tarball (`make_bundle()`) by patching
 `_urlretrieve`. Extension commands are run with `click.testing.CliRunner`.

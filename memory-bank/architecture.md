@@ -43,7 +43,7 @@ flowchart TD
 ```
 
 1. Resolve the assets version (an exact version, a series like `"0.10.*"`,
-   or `"latest"`) to an exact version, download it if needed, and make it the
+   or `"latest"`/`"*"`) to an exact version, download it if needed, and make it the
    version for the rest of the process (`set_assets_version()`).
 2. Copy the shared asset files into `destdir`. Files already there are not
    overwritten.

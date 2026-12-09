@@ -7,6 +7,7 @@ import json
 import os
 import tarfile
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
@@ -29,7 +30,7 @@ NOW = datetime(2026, 11, 20, 17, 3, 0, tzinfo=timezone.utc)
 
 class Calls:
     def __init__(self) -> None:
-        self.latest = 0
+        self.network = 0
         self.versions = 0
         self.downloads: list[str] = []
 
@@ -42,14 +43,15 @@ def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Calls]:
     monkeypatch.setattr(assets, "shinylive_cache_dir", lambda: str(tmp_path))
     calls = Calls()
 
-    def no_network() -> str:
+    def no_network(*args: object, **kwargs: object) -> Any:
+        calls.network += 1
         raise AssertionError("network used")
 
     def fake_download(destdir: Path, version: str, **kwargs: object) -> None:
         calls.downloads.append(version)
         (Path(destdir) / f"shinylive-{version}").mkdir(parents=True)
 
-    monkeypatch.setattr(av, "fetch_latest_assets_version", no_network)
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", no_network)
     monkeypatch.setattr(av, "fetch_assets_versions", no_network)
     monkeypatch.setattr(assets, "download_shinylive", fake_download)
     yield calls
@@ -57,24 +59,18 @@ def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Calls]:
 
 
 def fake_github(
-    monkeypatch: pytest.MonkeyPatch, calls: Calls, latest: str, versions: list[str]
+    monkeypatch: pytest.MonkeyPatch, calls: Calls, versions: list[str]
 ) -> None:
-    def fetch_latest() -> str:
-        calls.latest += 1
-        return latest
-
     def fetch_versions() -> list[str]:
         calls.versions += 1
         return versions
 
-    monkeypatch.setattr(av, "fetch_latest_assets_version", fetch_latest)
     monkeypatch.setattr(av, "fetch_assets_versions", fetch_versions)
 
 
 def write_info(dir: Path, versions: list[str], *, hours_ago: float = 0, **kw: str):
     info = av.VersionsInfo(
         checked_at=NOW - timedelta(hours=hours_ago),
-        latest=versions[0] if versions else None,
         versions=versions,
         **kw,
     )
@@ -98,7 +94,7 @@ def test_parse_assets_version():
     assert av.parse_assets_version("0.10.16") == ("exact", "0.10.16", (0, 10, 16))
     assert av.parse_assets_version("0.10.*") == ("pattern", "0.10.*", (0, 10))
     assert av.parse_assets_version("latest").kind == "latest"
-    for bad in ["", "*", "v0.10.16", "0.*.*", "0.10.x", "0.10.16 ", "newest"]:
+    for bad in ["", "**", "v0.10.16", "0.*.*", "0.10.x", "0.10.16 ", "newest"]:
         with pytest.raises(ValueError):
             av.parse_assets_version(bad)
 
@@ -119,12 +115,12 @@ def test_assets_version_matches():
 def test_versions_json_round_trip_and_r_format(tmp_path: Path):
     write_info(tmp_path, ["0.10.17", "0.10.16"], error="boom")
     info = av.read_versions_json(tmp_path)
-    assert info == av.VersionsInfo(NOW, "0.10.17", ["0.10.17", "0.10.16"], "boom")
+    assert info == av.VersionsInfo(NOW, ["0.10.17", "0.10.16"], "boom")
     assert not list(tmp_path.glob("versions-*"))
 
     # As written by the R package (jsonlite)
     (tmp_path / "versions.json").write_text(
-        '{\n  "checked_at": "2026-11-20T17:03:00Z",\n  "latest": "0.11.0",\n'
+        '{\n  "checked_at": "2026-11-20T17:03:00Z",\n'
         '  "versions": ["0.11.0", "0.10.17"]\n}'
     )
     info = av.read_versions_json(tmp_path)
@@ -152,52 +148,73 @@ def test_versions_check_due():
     assert av.versions_check_due(info(-1), NOW)
 
 
-def test_check_versions_info_fetches_list_only_for_new_latest(
+def test_check_versions_info_fetches_list_when_due(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
 ):
-    fake_github(monkeypatch, offline, "0.10.17", ["0.10.17", "0.10.16"])
+    fake_github(monkeypatch, offline, ["0.10.17", "0.10.16"])
     check_and_save(tmp_path, now=NOW)
-    assert (offline.latest, offline.versions) == (1, 1)
+    assert offline.versions == 1
 
     # Not due yet
     check_and_save(tmp_path, now=NOW + timedelta(hours=1))
-    assert (offline.latest, offline.versions) == (1, 1)
+    assert offline.versions == 1
 
-    # Due, same latest tag: only the HEAD request
-    info = check_and_save(tmp_path, now=NOW + timedelta(hours=25))
-    assert (offline.latest, offline.versions) == (2, 1)
-    assert info is not None and info.versions == ["0.10.17", "0.10.16"]
-
-    # New latest tag: the full list again
-    fake_github(monkeypatch, offline, "0.10.18", ["0.10.18", "0.10.17"])
-    check_and_save(tmp_path, force=True, now=NOW + timedelta(hours=26))
+    # Due: the full list again
+    fake_github(monkeypatch, offline, ["0.10.18", "0.10.17"])
+    check_and_save(tmp_path, now=NOW + timedelta(hours=25))
     assert offline.versions == 2
-    assert read_saved(tmp_path).versions[0] == "0.10.18"
+    assert read_saved(tmp_path).versions == ["0.10.18", "0.10.17"]
+    assert offline.network == 0
 
 
 def test_check_versions_info_failure_keeps_old_list(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):
     write_info(tmp_path, ["0.10.17", "0.10.16"], hours_ago=30)
-    monkeypatch.setattr(av, "fetch_latest_assets_version", lambda: "0.10.18")
 
     def fail() -> list[str]:
         raise OSError("rate limited")
 
     monkeypatch.setattr(av, "fetch_assets_versions", fail)
     info = av.check_versions_info(av.read_versions_json(tmp_path), now=NOW)
-    assert info is not None
-    assert info.error == "rate limited"
-    # The old latest is kept, so the next check fetches the full list
-    assert info.latest == "0.10.17"
-    assert info.versions == ["0.10.18", "0.10.17", "0.10.16"]
+    assert info == av.VersionsInfo(NOW, ["0.10.17", "0.10.16"], "rate limited")
+
+
+def test_due_check_finds_new_patch_to_older_series(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
+):
+    # The newest release is still 0.11.0, but 0.10.18 is new
+    write_info(tmp_path, ["0.11.0", "0.10.17"], hours_ago=30)
+    fake_github(monkeypatch, offline, ["0.11.0", "0.10.18", "0.10.17"])
+    v = av.resolve_assets_version("0.10.*", tmp_path, now=NOW, download=False)
+    assert v == "0.10.18"
+    assert offline.versions == 1
+
+
+def test_versions_json_has_no_latest_field(tmp_path: Path):
+    write_info(tmp_path, ["0.11.0", "0.10.17"])
+    data = json.loads((tmp_path / "versions.json").read_text())
+    assert data == {
+        "checked_at": "2026-11-20T17:03:00Z",
+        "versions": ["0.11.0", "0.10.17"],
+    }
+
+    # A file written by an older version, with "latest", still reads
+    (tmp_path / "versions.json").write_text(
+        '{"checked_at": "2026-11-20T17:03:00Z", "latest": "0.11.0",'
+        ' "versions": ["0.11.0", "0.10.17"]}'
+    )
+    assert read_saved(tmp_path) == av.VersionsInfo(NOW, ["0.11.0", "0.10.17"])
 
 
 def test_resolve_series_uses_versions_json(tmp_path: Path, offline: Calls):
     write_info(tmp_path, ["0.11.0", "0.10.17", "0.10.16"])
     assert av.resolve_assets_version("0.10.*", tmp_path, now=NOW) == "0.10.17"
     assert offline.downloads == ["0.10.17"]
-    assert av.resolve_assets_version("0.11.*", tmp_path, download=False) == "0.11.0"
+    assert (
+        av.resolve_assets_version("0.11.*", tmp_path, now=NOW, download=False)
+        == "0.11.0"
+    )
     assert av.resolve_assets_version("0.10.16", tmp_path) == "0.10.16"
 
 
@@ -207,13 +224,41 @@ def test_resolve_check_false_never_uses_network(tmp_path: Path):
     assert v == "0.10.17"
 
 
-def test_resolve_latest_always_checks(
+def test_resolve_latest_uses_daily_check(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
 ):
-    write_info(tmp_path, ["0.10.17"])
-    fake_github(monkeypatch, offline, "0.11.0", ["0.11.0", "0.10.17"])
-    assert av.resolve_assets_version("latest", tmp_path, download=False) == "0.11.0"
-    assert offline.latest == 1
+    # A fresh check: no network
+    write_info(tmp_path, ["0.10.17"], hours_ago=23)
+    fake_github(monkeypatch, offline, ["0.11.0", "0.10.17"])
+    assert av.resolve_assets_version("latest", tmp_path, now=NOW) == "0.10.17"
+    assert (offline.network, offline.versions) == (0, 0)
+
+    # A due check fetches the list
+    av._reset()
+    v = av.resolve_assets_version("latest", tmp_path, now=NOW + timedelta(hours=2))
+    assert v == "0.11.0"
+    assert offline.versions == 1
+
+
+def test_star_is_the_same_as_latest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
+):
+    assert av.parse_assets_version("*") == ("latest", "*", ())
+    assert av.assets_version_input("*") == "*"
+    write_info(tmp_path, ["0.11.0", "0.10.17"])
+    assert av.resolve_assets_version("*", tmp_path, now=NOW) == "0.11.0"
+    assert offline.network == 0
+
+    # Due: the same daily check as "latest"
+    fake_github(monkeypatch, offline, ["0.12.0", "0.11.0"])
+    av._reset()
+    v = av.resolve_assets_version("*", tmp_path, now=NOW + timedelta(hours=25))
+    assert v == "0.12.0"
+    assert offline.versions == 1
+
+    monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", "*")
+    result = CliRunner().invoke(main, ["assets", "cleanup", "--keep", "*"])
+    assert result.exit_code == 0, result.output
 
 
 def test_resolve_offline_uses_local_then_fallback(tmp_path: Path):
@@ -234,6 +279,38 @@ def test_resolve_offline_uses_local_then_fallback(tmp_path: Path):
     av._reset()
     with pytest.raises(RuntimeError, match="No Shinylive assets version matches"):
         av.resolve_assets_version("0.99.*", empty, now=NOW, check=False)
+
+
+def test_failed_check_warns_for_series_with_saved_match(tmp_path: Path):
+    # A series warns too, even when the saved list still has a match
+    write_info(tmp_path, ["0.11.0", "0.10.17"], error="rate limited")
+    with pytest.warns(UserWarning, match="check for new .* failed: rate limited"):
+        v = av.resolve_assets_version("0.10.*", tmp_path, now=NOW, download=False)
+    assert v == "0.10.17"
+
+
+def test_latest_with_no_match_errors(tmp_path: Path):
+    # "latest" never uses the fallback version: with no known release, it errors
+    write_info(tmp_path, [], error="rate limited")
+    for version in ["latest", "*"]:
+        av._reset()
+        with pytest.raises(RuntimeError, match="No Shinylive assets version matches"):
+            av.resolve_assets_version(version, tmp_path, now=NOW, download=False)
+
+
+def test_latest_download_failure_does_not_use_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
+):
+    write_info(tmp_path, ["0.11.0"])
+
+    def fail(destdir: Path, version: str, **kwargs: object) -> None:
+        offline.downloads.append(version)
+        raise OSError(f"no v{version}")
+
+    monkeypatch.setattr(assets, "download_shinylive", fail)
+    with pytest.raises(RuntimeError, match="Can't download Shinylive assets v0.11.0"):
+        av.resolve_assets_version("latest", tmp_path, now=NOW)
+    assert offline.downloads == ["0.11.0"]
 
 
 def test_resolve_download_failure_uses_local_match(
@@ -315,7 +392,7 @@ def test_read_only_cache_later_commands_agree(
 ):
     write_info(tmp_path, ["0.10.16"], hours_ago=30)
     (tmp_path / "shinylive-0.10.16").mkdir()
-    fake_github(monkeypatch, offline, "0.10.17", ["0.10.17", "0.10.16"])
+    fake_github(monkeypatch, offline, ["0.10.17", "0.10.16"])
 
     def read_only(*args: object, **kwargs: object) -> None:
         raise PermissionError("read-only")
@@ -390,14 +467,6 @@ def test_bad_env_var_names_the_env_var(monkeypatch: pytest.MonkeyPatch):
         av.assets_version_input()
 
 
-def test_latest_tag_version():
-    url = "https://github.com/posit-dev/shinylive/releases/tag/v0.10.17"
-    assert av.latest_tag_version(url) == "0.10.17"
-    for bad in ["v0.10.", "v..", "v0..10", ""]:
-        with pytest.raises(RuntimeError):
-            av.latest_tag_version(f"https://x/releases/tag/{bad}")
-
-
 def test_stale_warning_names_the_next_check(tmp_path: Path):
     write_info(tmp_path, [], error="rate limited")
     with pytest.warns(UserWarning, match="rate limited") as record:
@@ -417,19 +486,6 @@ def test_failed_fallback_download_is_reported(
     match = f"fallback v{SHINYLIVE_ASSETS_VERSION_FALLBACK} also failed: no v"
     with pytest.raises(RuntimeError, match=match):
         av.resolve_assets_version("0.10.*", tmp_path, now=NOW)
-
-
-def test_update_versions_info_skips_list_for_same_latest(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
-):
-    # Releases are assumed to only move forward. With the latest tag unchanged, a new
-    # patch release in an older series (here 0.10.17 after 0.11.0) is not seen until
-    # the latest tag changes. Change this test only on purpose.
-    write_info(tmp_path, ["0.11.0", "0.10.16"], hours_ago=30)
-    fake_github(monkeypatch, offline, "0.11.0", ["0.11.0", "0.10.17", "0.10.16"])
-    info = av.check_versions_info(av.read_versions_json(tmp_path), now=NOW)
-    assert info is not None and info.versions == ["0.11.0", "0.10.16"]
-    assert offline.versions == 0
 
 
 def test_cleanup_keeps_newest_of_series(
@@ -499,21 +555,21 @@ def run_extension_info() -> dict[str, Any]:
 def test_extension_commands_use_one_version(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
 ):
-    fake_github(monkeypatch, offline, "0.10.17", ["0.10.17", "0.10.16"])
+    fake_github(monkeypatch, offline, ["0.10.17", "0.10.16"])
     info = run_extension_info()
     assert info["assets_version"] == "0.10.17"
     assert info["scripts"]["codeblock-to-json"] == str(
         tmp_path / "shinylive-0.10.17" / "scripts" / "codeblock-to-json.js"
     )
     # `info` checks GitHub and downloads, so the script it reports exists
-    assert offline.latest == 1 and offline.downloads == ["0.10.17"]
+    assert offline.versions == 1 and offline.downloads == ["0.10.17"]
 
     # Later commands only read versions.json, even when a new release is out
-    fake_github(monkeypatch, offline, "0.10.18", ["0.10.18", "0.10.17"])
+    fake_github(monkeypatch, offline, ["0.10.18", "0.10.17"])
     av._reset()
     use_quarto_assets_version()
     assert av.assets_version() == "0.10.17"
-    assert offline.latest == 1 and offline.downloads == ["0.10.17"]
+    assert offline.versions == 1 and offline.downloads == ["0.10.17"]
 
 
 def test_extension_commands_agree_with_read_only_cache(
@@ -522,7 +578,7 @@ def test_extension_commands_agree_with_read_only_cache(
     # A Docker image: 0.10.16 is downloaded, the cache can't be written, and GitHub
     # has 0.10.17
     (tmp_path / "shinylive-0.10.16").mkdir()
-    fake_github(monkeypatch, offline, "0.10.17", ["0.10.17", "0.10.16"])
+    fake_github(monkeypatch, offline, ["0.10.17", "0.10.16"])
 
     def read_only(*args: object, **kwargs: object) -> None:
         raise PermissionError("read-only")
@@ -736,7 +792,7 @@ def test_check_saved_only_once_chosen_version_is_downloaded(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
 ):
     write_info(tmp_path, ["0.10.16"], hours_ago=30)
-    fake_github(monkeypatch, offline, "0.10.17", ["0.10.17", "0.10.16"])
+    fake_github(monkeypatch, offline, ["0.10.17", "0.10.16"])
 
     # Not downloaded: the new check is not saved
     assert av.resolve_assets_version("0.10.*", tmp_path, download=False) == "0.10.17"
@@ -753,9 +809,7 @@ def test_download_failure_leaves_newer_releases_out_of_versions_json(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, offline: Calls
 ):
     (tmp_path / "shinylive-0.10.16").mkdir()
-    fake_github(
-        monkeypatch, offline, "0.11.0", ["0.11.0", "0.10.18", "0.10.17", "0.10.16"]
-    )
+    fake_github(monkeypatch, offline, ["0.11.0", "0.10.18", "0.10.17", "0.10.16"])
 
     def fail(**kwargs: object) -> None:
         raise OSError("offline")
@@ -766,9 +820,8 @@ def test_download_failure_leaves_newer_releases_out_of_versions_json(
 
     info = av.read_versions_json(tmp_path)
     assert info is not None
-    # Other series are kept. `latest` is cleared, so the retry fetches the full list.
+    # Other series are kept, and the check is retried in an hour
     assert info.versions == ["0.11.0", "0.10.16"]
-    assert info.latest is None
     assert info.error is not None and "v0.10.18" in info.error
     assert av.versions_check_due(info, NOW + timedelta(hours=1))
 
