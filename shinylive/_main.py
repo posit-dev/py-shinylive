@@ -99,8 +99,8 @@ ASSETS_VERSION_HELP = f"""Shinylive assets version: an exact version
 the newest matching release), or "latest" (or "*", the newest release). For a series
 or "latest", GitHub is checked for new releases at most once a day (once an hour after
 a failed check). If the check fails, the newest known match (in the saved list or
-already downloaded) is used with a warning. If nothing matches, it is an error. To
-avoid the check, use an exact version, such as "{SHINYLIVE_ASSETS_VERSION_FALLBACK}". Defaults to the SHINYLIVE_ASSETS_VERSION environment variable if set, and otherwise
+already downloaded) is used with a warning. If nothing matches, it is an error, except
+that the default series falls back to "{SHINYLIVE_ASSETS_VERSION_FALLBACK}". To avoid the check, use an exact version, such as "{SHINYLIVE_ASSETS_VERSION_FALLBACK}". Defaults to the SHINYLIVE_ASSETS_VERSION environment variable if set, and otherwise
 "{SHINYLIVE_ASSETS_VERSION_DEFAULT}"."""
 
 

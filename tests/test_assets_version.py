@@ -453,6 +453,20 @@ def test_fetch_assets_versions_retries_without_bad_token(
         real_fetch_assets_versions()
 
 
+def test_github_request_has_a_short_time_limit(monkeypatch: pytest.MonkeyPatch):
+    timeouts: list[float] = []
+
+    def urlopen(req: urllib.request.Request, timeout: float) -> io.BytesIO:
+        timeouts.append(timeout)
+        return io.BytesIO(b'[{"tag_name": "v0.10.17"}]')
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.delenv("GITHUB_PAT", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert real_fetch_assets_versions() == ["0.10.17"]
+    assert timeouts == [3]
+
+
 def test_warnings_point_outside_the_package(monkeypatch: pytest.MonkeyPatch):
     # Called through `assets_version()`, the warning still points here
     monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", "0.9.2")

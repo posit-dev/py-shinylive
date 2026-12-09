@@ -37,6 +37,7 @@ VERSIONS_CHECK_HOURS = 24
 VERSIONS_RETRY_HOURS = 1
 VERSIONS_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 ASSETS_RELEASES_API_URL = "https://api.github.com/repos/posit-dev/shinylive/releases"
+GITHUB_TIMEOUT_SECONDS = 3
 
 
 class VersionSpec(NamedTuple):
@@ -208,7 +209,9 @@ def _get_github_json(url: str, token: Optional[str]) -> Any:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    # Each step (connecting, and each read) may take at most this long, so an
+    # unreachable GitHub fails fast instead of holding up the command.
+    with urllib.request.urlopen(req, timeout=GITHUB_TIMEOUT_SECONDS) as resp:
         return json.load(resp)
 
 
