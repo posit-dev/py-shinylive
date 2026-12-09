@@ -28,9 +28,12 @@ from ._assets import (
 from ._assets_version import assets_version
 from ._utils import print_nothing
 
-# Files in Pyodide that should always be included.
+# Files in Pyodide that should always be included, when the assets have them.
 BASE_PYODIDE_FILES = {
+    # Pyodide 0.27 (assets 0.10.16 and earlier) loads pyodide.asm.js; Pyodide 314
+    # loads pyodide.asm.mjs instead.
     "pyodide.asm.js",
+    "pyodide.asm.mjs",
     "pyodide.asm.wasm",
     "python_stdlib.zip",
     "pyodide-lock.json",
@@ -289,8 +292,8 @@ def shinylive_common_files(
                 # No files to add here
                 files.clear()
         elif rel_root == Path("shinylive/pyodide"):
-            dirs.remove("fonts")
-            files[:] = sorted(BASE_PYODIDE_FILES)
+            dirs.clear()
+            files[:] = sorted(f for f in files if f in BASE_PYODIDE_FILES)
 
         for file in files:
             if file.startswith("."):

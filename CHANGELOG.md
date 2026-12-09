@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * `ShinyliveApp` and `shinylive url` fixes: folders can be passed as files (`shinylive url encode app.py www`) and keep their folder name, `add_file(overwrite=True)` replaces the file, `remove_file()` and `-` remove it, files can mix relative and absolute paths, names always use `/`, `write_files()` (`shinylive url decode --dir`) creates subfolders, writes UTF-8, and refuses names outside the folder, and URLs on other hosts are decoded with the right language and mode.
 
+* `shinylive export` and Quarto documents now work with Shinylive assets built on Pyodide 314, instead of failing with `ValueError: list.remove(x): x not in list`.
+
 ## [0.8.13] - 2026-10-29
 
 * Updated to Shinylive web assets 0.10.16, which bundles Shiny for Python 1.9.0.

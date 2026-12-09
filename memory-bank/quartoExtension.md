@@ -43,8 +43,9 @@ assets cache. Quarto copies `path` to `name`.
   stylesheet, and every file except the stylesheet is also a resource.
 - `shinylive_common_files(asset_type)` walks the assets folder. It skips
   `scripts/`, `export_template/`, `shinylive/examples.json`, dotfiles, and
-  `pyodide/fonts/`. `asset_type` picks the parts: `"base"` (top-level files
-  and `shinylive/*`), `"python"` (`pyodide/` with only `BASE_PYODIDE_FILES`,
+  any subfolder of `pyodide/` (Pyodide 0.27 has `fonts/`). `asset_type` picks
+  the parts: `"base"` (top-level files and `shinylive/*`), `"python"`
+  (`pyodide/` with only the `BASE_PYODIDE_FILES` it has,
   and `pyright/`), `"r"` (`webr/`). It calls `ensure_shinylive_assets()`
   first.
 - `shinylive_r_resources()` exists for symmetry and is not used.

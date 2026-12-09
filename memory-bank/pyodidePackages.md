@@ -36,10 +36,11 @@ the app needs from `<assets>/shinylive/pyodide/` so the site stays small.
 
 `BASE_PYODIDE_PACKAGE_NAMES` (`distutils`, `micropip`, `ssl`, `pyodide-http`)
 and their dependencies are always copied (`base_package_deps()`).
-`BASE_PYODIDE_FILES` (`pyodide.asm.js`, `pyodide.asm.wasm`,
-`python_stdlib.zip`, `pyodide-lock.json`) are the only files of
-`shinylive/pyodide/` in `shinylive_common_files()`, which returns its list
-sorted. The base names that are not in the lock (like `distutils` and `ssl`)
+`BASE_PYODIDE_FILES` (`pyodide.asm.js`, `pyodide.asm.mjs`,
+`pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`) are the only
+files of `shinylive/pyodide/` in `shinylive_common_files()`, which returns its
+list sorted. Only the ones present are listed: Pyodide 0.27 (assets 0.10.16
+and earlier) has `pyodide.asm.js`, and Pyodide 314 has `pyodide.asm.mjs`. The base names that are not in the lock (like `distutils` and `ssl`)
 are dropped.
 
 ## Lock data and caches

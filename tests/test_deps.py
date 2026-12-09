@@ -158,6 +158,37 @@ def test_package_lists_are_sorted(fake_assets: Path):
     ]
 
 
+def test_common_files_list_pyodide_314_base_files(fake_assets: Path):
+    # Pyodide 314 ships pyodide.asm.mjs and no subfolders.
+    from shinylive._deps import shinylive_common_files
+
+    files = shinylive_common_files(asset_type=("python",))
+    assert [f for f in files if f.startswith("shinylive/pyodide/")] == [
+        "shinylive/pyodide/pyodide-lock.json",
+        "shinylive/pyodide/pyodide.asm.mjs",
+        "shinylive/pyodide/pyodide.asm.wasm",
+        "shinylive/pyodide/python_stdlib.zip",
+    ]
+
+
+def test_common_files_list_pyodide_0_27_base_files(fake_assets: Path):
+    # Pyodide 0.27 ships pyodide.asm.js and a fonts/ folder.
+    from shinylive._deps import shinylive_common_files
+
+    pyodide = fake_assets / "shinylive" / "pyodide"
+    (pyodide / "pyodide.asm.mjs").rename(pyodide / "pyodide.asm.js")
+    (pyodide / "fonts").mkdir()
+    (pyodide / "fonts" / "font.woff").write_text("x")
+
+    files = shinylive_common_files(asset_type=("python",))
+    assert [f for f in files if f.startswith("shinylive/pyodide/")] == [
+        "shinylive/pyodide/pyodide-lock.json",
+        "shinylive/pyodide/pyodide.asm.js",
+        "shinylive/pyodide/pyodide.asm.wasm",
+        "shinylive/pyodide/python_stdlib.zip",
+    ]
+
+
 def test_base_htmldep_lists_each_file_once(monkeypatch: pytest.MonkeyPatch):
     # Each base file belongs to exactly one of scripts, stylesheets, or resources,
     # the same as in r-shinylive.
