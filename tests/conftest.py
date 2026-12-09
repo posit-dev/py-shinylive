@@ -64,8 +64,7 @@ def fake_assets(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Pat
         _write(sl / f)
     _write(sl / "webr" / "webr.js")
     _write(sl / "pyright" / "pyright.js")
-    _write(sl / "pyodide" / "fonts" / "font.woff")
-    for f in ["pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip"]:
+    for f in ["pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]:
         _write(sl / "pyodide" / f)
     _write(sl / "pyodide" / "pyodide-lock.json", json.dumps(FAKE_LOCK))
     for pkg in FAKE_PACKAGES.values():
