@@ -4,6 +4,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [UNRELEASED]
+
+* An empty `SHINYLIVE_ASSETS_VERSION` environment variable now warns once, then uses the default assets series. An unset variable stays quiet. (#100)
+
+
 ## [0.9.0] - 2026-12-09
 
 * The default Shinylive web assets series is now [`0.11.*`](https://github.com/posit-dev/shinylive/releases/tag/v0.11.0). It moves Shiny for Python v1.9.0 to Pyodide 314.0.7 (Python 3.14).
