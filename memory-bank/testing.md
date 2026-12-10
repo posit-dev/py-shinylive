@@ -74,3 +74,8 @@ network or your real cache.
   exact Pyodide dependency lists.
 - **`click` output in tests.** `CliRunner` mixes stderr into `result.output`
   unless you read `result.stdout`; Quarto commands must keep stdout to JSON.
+  `result.stderr` needs click 8.2 or later.
+- **Warning output in tests.** pytest replaces `warnings.showwarning`, so a
+  `CliRunner` test never prints a warning the way users see it. To check the
+  printed text, run the command in a subprocess (see
+  `test_cli_prints_only_the_message_for_shinylive_warnings`).

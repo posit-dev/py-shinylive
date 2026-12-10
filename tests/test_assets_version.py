@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import subprocess
 import sys
 import tarfile
 import time
@@ -920,27 +921,46 @@ def test_urlretrieve_times_out_and_removes_temp_file(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_cli_warnings_print_only_the_message(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
-    (tmp_path / "shinylive-0.9.2").mkdir()
-    monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", "0.9.2")
-
-    def show(message: Any, category: Any, filename: str, lineno: int, *args: Any):
-        # Like Python's own `showwarning()`, which pytest replaces
-        sys.stderr.write(warnings.formatwarning(message, category, filename, lineno))
-
-    format_warning = warnings.formatwarning
-    with warnings.catch_warnings():
-        warnings.simplefilter("always")
-        monkeypatch.setattr(warnings, "showwarning", show)
-        result = CliRunner().invoke(main, ["assets", "version"])
-    assert result.exit_code == 0, result.output
-    assert result.stdout == "0.9.2\n"
-    # Not "<path>/click/core.py:911: UserWarning: ..." and the source line
-    assert result.stderr == (
-        "UserWarning: Shinylive assets v0.9.2 are outside the default '0.10.*' "
-        "series for this version of shinylive. Unexpected behavior may occur.\n"
+def test_cli_prints_only_the_message_for_shinylive_warnings(tmp_path: Path):
+    # A real process, so Python's own `showwarning()` prints to stderr
+    script = tmp_path / "run_cli.py"
+    script.write_text(
+        "import warnings\n"
+        "import shinylive._assets_version as av\n"
+        "import shinylive._main as cli\n"
+        "def fake_resolve(version, download=True):\n"
+        '    av._warn("From shinylive.")\n'
+        '    warnings.warn("From elsewhere.")\n'
+        '    return "0.9.2"\n'
+        "cli.resolve_assets_version = fake_resolve\n"
+        'cli.main(["assets", "version"], prog_name="shinylive")\n'
     )
-    # Restored after the command
+    result = subprocess.run(
+        [sys.executable, "-W", "always", str(script)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "0.9.2\n"
+    assert result.stderr == (
+        # Not "<path>/run_cli.py:5: ShinyliveWarning: ..." and the source line
+        "ShinyliveWarning: From shinylive.\n"
+        # Other warnings keep their place
+        f"{script}:6: UserWarning: From elsewhere.\n"
+        '  warnings.warn("From elsewhere.")\n'
+    )
+
+
+def test_cli_restores_the_warning_format(monkeypatch: pytest.MonkeyPatch):
+    format_warning = warnings.formatwarning
+    during: list[Any] = []
+
+    def fake_resolve(version: str, download: bool = True) -> str:
+        during.append(warnings.formatwarning)
+        return "0.9.2"
+
+    monkeypatch.setattr("shinylive._main.resolve_assets_version", fake_resolve)
+    result = CliRunner().invoke(main, ["assets", "version"])
+    assert result.exit_code == 0, result.output
+    assert during[0] is not format_warning
     assert warnings.formatwarning is format_warning

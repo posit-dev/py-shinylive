@@ -11,6 +11,7 @@ import click
 
 from . import _assets, _deps, _export
 from ._assets_version import (
+    ShinyliveWarning,
     assets_version_input,
     parse_assets_version,
     resolve_assets_version,
@@ -160,20 +161,23 @@ def check_env_assets_version() -> None:
 def main(ctx: click.Context) -> None:
     # A shinylive warning points at the first caller outside shinylive, which on
     # the command line is click. That place means nothing to the user, so print
-    # only the message until the command ends.
+    # only the message for shinylive warnings until the command ends. Other
+    # warnings keep their place, so they can still be traced.
     format_warning = warnings.formatwarning
+
+    def format_cli_warning(
+        message: Warning | str,
+        category: type[Warning],
+        filename: str,
+        lineno: int,
+        line: Optional[str] = None,
+    ) -> str:
+        if issubclass(category, ShinyliveWarning):
+            return f"{category.__name__}: {message}\n"
+        return format_warning(message, category, filename, lineno, line)
+
     warnings.formatwarning = format_cli_warning
     ctx.call_on_close(lambda: setattr(warnings, "formatwarning", format_warning))
-
-
-def format_cli_warning(
-    message: Warning | str,
-    category: type[Warning],
-    filename: str,
-    lineno: int,
-    line: Optional[str] = None,
-) -> str:
-    return f"{category.__name__}: {message}\n"
 
 
 # #############################################################################

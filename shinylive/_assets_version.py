@@ -499,6 +499,10 @@ def _warn_outside_default(version: str) -> None:
     )
 
 
+class ShinyliveWarning(UserWarning):
+    """A warning from shinylive. The command line prints only its message."""
+
+
 def _warn(message: str) -> None:
     """Warn, pointing at the first caller outside the shinylive package."""
     package_dir = str(Path(__file__).parent) + os.sep  # not `shinylive_extra/`
@@ -507,4 +511,4 @@ def _warn(message: str) -> None:
     while frame.f_back is not None and frame.f_code.co_filename.startswith(package_dir):
         frame = frame.f_back
         stacklevel += 1
-    warnings.warn(message, stacklevel=stacklevel)
+    warnings.warn(message, ShinyliveWarning, stacklevel=stacklevel)

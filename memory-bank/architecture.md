@@ -144,6 +144,10 @@ Other folders:
   your shell makes tests and exports use another assets version.
 - **stdout belongs to Quarto.** Inside `shinylive extension` commands, only the
   final JSON may go to stdout. Print anything else to stderr.
+- **Warn with `_warn()`.** `_assets_version._warn()` raises a
+  `ShinyliveWarning` that points at the first caller outside shinylive. The
+  `main()` click group prints only the message for these until the command
+  ends; other warnings keep their file and line.
 - **Some tests need the real assets.** They download them on first run and
   are skipped in CI except on release. Most tests use the offline
   `fake_assets` fixture instead; see `testing.md`.
