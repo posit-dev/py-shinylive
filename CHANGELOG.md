@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * An empty `SHINYLIVE_ASSETS_VERSION` environment variable now warns once, then uses the default assets series. An unset variable stays quiet. (#100)
 
+* Shinylive warnings from the `shinylive` command line now print only `ShinyliveWarning:` and the message, not a file path inside the click package and a line of its code. Other warnings print as before. Shinylive warnings now use the new `ShinyliveWarning` class, a subclass of `UserWarning`. (#102)
+
+* shinylive now needs click 8.2 or later.
+
 
 ## [0.9.0] - 2026-12-09
 

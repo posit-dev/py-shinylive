@@ -25,7 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "shiny",
-    "click>=8.1.7",
+    "click>=8.2",
     "appdirs>=1.4.4",
     "lzstring>=1.0.4",
     "typing-extensions>=4.0.1",
