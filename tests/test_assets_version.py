@@ -498,7 +498,7 @@ def test_empty_env_var_warns_once(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_blank_env_var_is_an_error_not_empty(monkeypatch: pytest.MonkeyPatch):
-    # Only "" means "use the default"; spaces are a bad version. r-shinylive must match.
+    # Only "" means "use the default"; spaces are a bad version, as in r-shinylive.
     monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", " ")
     with pytest.raises(ValueError, match="SHINYLIVE_ASSETS_VERSION environment"):
         av.assets_version_input()
