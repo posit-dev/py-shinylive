@@ -8,6 +8,7 @@ import os
 import tarfile
 import time
 import urllib.request
+import warnings
 from datetime import datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
@@ -358,8 +359,6 @@ def test_resolve_download_failure_tries_fallback(
 def test_exact_version_outside_default_warns_once():
     with pytest.warns(UserWarning, match="outside the default"):
         av.resolve_assets_version("0.9.1")
-    import warnings
-
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         av.resolve_assets_version("0.9.1")
@@ -479,8 +478,6 @@ def test_warnings_point_outside_the_package(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_unset_env_var_is_quiet():
-    import warnings
-
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert av.assets_version_input() == "0.10.*"
@@ -495,11 +492,16 @@ def test_empty_env_var_warns_once(monkeypatch: pytest.MonkeyPatch):
     assert "'0.10.*'" in str(record[0].message)
     assert record[0].filename == __file__
 
-    import warnings
-
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert av.assets_version_input() == "0.10.*"
+
+
+def test_blank_env_var_is_an_error_not_empty(monkeypatch: pytest.MonkeyPatch):
+    # Only "" means "use the default"; spaces are a bad version. r-shinylive must match.
+    monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", " ")
+    with pytest.raises(ValueError, match="SHINYLIVE_ASSETS_VERSION environment"):
+        av.assets_version_input()
 
 
 def test_bad_env_var_names_the_env_var(monkeypatch: pytest.MonkeyPatch):

@@ -245,16 +245,16 @@ def fetch_assets_versions() -> list[str]:
 
 _memo: dict[tuple[str, str, bool, bool], str] = {}
 _warned: set[str] = set()
-# Kept in `_warned` once the empty `SHINYLIVE_ASSETS_VERSION` warning is given
-_EMPTY_ENV_KEY = "SHINYLIVE_ASSETS_VERSION="
+_warned_empty_env = False
 # The version used by this process, once chosen. See `assets_version()`.
 _session_version: Optional[str] = None
 
 
 def _reset() -> None:
-    global _session_version
+    global _session_version, _warned_empty_env
     _memo.clear()
     _warned.clear()
+    _warned_empty_env = False
     _session_version = None
 
 
@@ -262,6 +262,7 @@ def assets_version_input(version: Optional[str] = None) -> str:
     """Return the version input to use: a non-`None` value wins, then the
     `SHINYLIVE_ASSETS_VERSION` environment variable, then the package default.
     An empty environment variable warns (once per process) and uses the default."""
+    global _warned_empty_env
     if version is not None:
         return version
     env = os.environ.get("SHINYLIVE_ASSETS_VERSION")
@@ -269,8 +270,8 @@ def assets_version_input(version: Optional[str] = None) -> str:
         return SHINYLIVE_ASSETS_VERSION_DEFAULT
     if env == "":
         # Probably set by mistake. This runs many times in one export, so warn once.
-        if _EMPTY_ENV_KEY not in _warned:
-            _warned.add(_EMPTY_ENV_KEY)
+        if not _warned_empty_env:
+            _warned_empty_env = True
             _warn(
                 "SHINYLIVE_ASSETS_VERSION is set to an empty string. Using the "
                 f"default {SHINYLIVE_ASSETS_VERSION_DEFAULT!r} series. Unset it, "
