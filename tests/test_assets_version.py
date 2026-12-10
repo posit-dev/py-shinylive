@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sys
 import tarfile
 import time
 import urllib.request
@@ -917,3 +918,29 @@ def test_urlretrieve_times_out_and_removes_temp_file(
         assets._urlretrieve("https://x", lambda count, size, total: None)
     assert timeouts == [assets.DOWNLOAD_TIMEOUT_SECONDS]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_warnings_print_only_the_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    (tmp_path / "shinylive-0.9.2").mkdir()
+    monkeypatch.setenv("SHINYLIVE_ASSETS_VERSION", "0.9.2")
+
+    def show(message: Any, category: Any, filename: str, lineno: int, *args: Any):
+        # Like Python's own `showwarning()`, which pytest replaces
+        sys.stderr.write(warnings.formatwarning(message, category, filename, lineno))
+
+    format_warning = warnings.formatwarning
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        monkeypatch.setattr(warnings, "showwarning", show)
+        result = CliRunner().invoke(main, ["assets", "version"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout == "0.9.2\n"
+    # Not "<path>/click/core.py:911: UserWarning: ..." and the source line
+    assert result.stderr == (
+        "UserWarning: Shinylive assets v0.9.2 are outside the default '0.10.*' "
+        "series for this version of shinylive. Unexpected behavior may occur.\n"
+    )
+    # Restored after the command
+    assert warnings.formatwarning is format_warning

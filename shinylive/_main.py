@@ -3,6 +3,7 @@ from __future__ import annotations
 import collections
 import json
 import sys
+import warnings
 from pathlib import Path
 from typing import Any, Callable, Literal, MutableMapping, Optional
 
@@ -155,7 +156,24 @@ def check_env_assets_version() -> None:
 # > Add a --version option which immediately prints the version number and exits the
 # > program.
 @click.version_option(SHINYLIVE_PACKAGE_VERSION, message="%(version)s")
-def main() -> None: ...
+@click.pass_context
+def main(ctx: click.Context) -> None:
+    # A shinylive warning points at the first caller outside shinylive, which on
+    # the command line is click. That place means nothing to the user, so print
+    # only the message until the command ends.
+    format_warning = warnings.formatwarning
+    warnings.formatwarning = format_cli_warning
+    ctx.call_on_close(lambda: setattr(warnings, "formatwarning", format_warning))
+
+
+def format_cli_warning(
+    message: Warning | str,
+    category: type[Warning],
+    filename: str,
+    lineno: int,
+    line: Optional[str] = None,
+) -> str:
+    return f"{category.__name__}: {message}\n"
 
 
 # #############################################################################
